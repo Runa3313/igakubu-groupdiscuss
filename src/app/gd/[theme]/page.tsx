@@ -140,9 +140,7 @@ function CharacterModal({
     <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4" onClick={onClose}>
       <div className="bg-white rounded-2xl p-6 w-80 shadow-2xl" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center gap-3 mb-5">
-          <div className={`w-12 h-12 rounded-full flex items-center justify-center text-2xl text-white ${colorMap[character.color].icon}`}>
-            {character.emoji}
-          </div>
+          <div className={`w-12 h-12 rounded-full flex items-center justify-center text-2xl text-white ${colorMap[character.color].icon}`}>{character.emoji}</div>
           <div>
             <div className="font-semibold text-gray-900">{character.name}</div>
             <div className="text-xs text-gray-400 leading-relaxed">{character.personality}</div>
@@ -194,6 +192,96 @@ function CharacterModal({
   );
 }
 
+// スマホ用スコアモーダル
+function ScoreModal({
+  scores, totalScore, gradeLabel, gradeColor, latestFeedback, characterSettings, onClose, onOpenCharacter,
+}: {
+  scores: Scores;
+  totalScore: number;
+  gradeLabel: string;
+  gradeColor: string;
+  latestFeedback: Feedback | null;
+  characterSettings: CharacterSettings[];
+  onClose: () => void;
+  onOpenCharacter: (c: (typeof characters)[0]) => void;
+}) {
+  return (
+    <div className="fixed inset-0 bg-black/50 z-40 flex items-end justify-center" onClick={onClose}>
+      <div className="bg-white rounded-t-3xl w-full max-h-[80vh] overflow-y-auto pb-8" onClick={(e) => e.stopPropagation()}>
+        {/* ハンドル */}
+        <div className="flex justify-center pt-3 pb-2">
+          <div className="w-10 h-1 bg-gray-300 rounded-full" />
+        </div>
+
+        <div className="px-5 pb-2">
+          {/* 総合スコア */}
+          <div className="bg-blue-50 rounded-2xl p-4 text-center border border-blue-100 mb-4">
+            <div className={`text-5xl font-bold leading-none mb-1 ${gradeColor}`}>{totalScore}</div>
+            <div className={`text-xs font-semibold px-3 py-1 rounded-full inline-block ${
+              totalScore >= 80 ? "bg-emerald-100 text-emerald-700" :
+              totalScore >= 65 ? "bg-blue-100 text-blue-700" :
+              totalScore >= 50 ? "bg-amber-100 text-amber-700" :
+              "bg-rose-100 text-rose-700"
+            }`}>{gradeLabel}</div>
+          </div>
+
+          {/* スコアバー */}
+          <div className="mb-4">
+            {scoreConfig.map(({ key, label, icon, color, track }) => (
+              <ScoreBar key={key} label={label} icon={icon} value={scores[key]} color={color} track={track} />
+            ))}
+          </div>
+
+          {/* フィードバック */}
+          {latestFeedback && (latestFeedback.good || latestFeedback.improve) && (
+            <div className="mb-4">
+              <div className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">最新フィードバック</div>
+              {latestFeedback.good && (
+                <div className="mb-2 p-3 bg-emerald-50 rounded-xl border border-emerald-100">
+                  <div className="text-xs font-semibold text-emerald-700 mb-0.5">✅ 良かった点</div>
+                  <p className="text-xs text-gray-600 leading-relaxed">{latestFeedback.good}</p>
+                </div>
+              )}
+              {latestFeedback.improve && (
+                <div className="mb-2 p-3 bg-blue-50 rounded-xl border border-blue-100">
+                  <div className="text-xs font-semibold text-blue-700 mb-0.5">💡 改善ポイント</div>
+                  <p className="text-xs text-gray-600 leading-relaxed">{latestFeedback.improve}</p>
+                </div>
+              )}
+              {latestFeedback.tip && (
+                <div className="p-3 bg-violet-50 rounded-xl border border-violet-100">
+                  <div className="text-xs font-semibold text-violet-700 mb-0.5">🎯 次のヒント</div>
+                  <p className="text-xs text-gray-600 leading-relaxed">{latestFeedback.tip}</p>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* 参加者 */}
+          <div>
+            <div className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">参加者（タップで設定）</div>
+            <div className="grid grid-cols-2 gap-2">
+              {characters.map((c) => {
+                const s = characterSettings.find((s) => s.characterId === c.id) ?? defaultSettings.find((s) => s.characterId === c.id)!;
+                return (
+                  <button key={c.id} onClick={() => { onOpenCharacter(c); onClose(); }}
+                    className="flex items-center gap-2 p-2 bg-gray-50 rounded-xl border border-gray-100">
+                    <div className={`w-8 h-8 rounded-full flex items-center justify-center text-base text-white flex-shrink-0 ${colorMap[c.color].icon}`}>{c.emoji}</div>
+                    <div className="text-left min-w-0">
+                      <div className="text-xs font-semibold text-gray-700 truncate">{c.name}</div>
+                      <span className={`text-xs px-1.5 py-0.5 rounded-full border font-medium ${stanceStyle[s.stance]}`}>{s.stance}</span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function GDPage({ params }: { params: Promise<{ theme: string }> }) {
   const { theme: themeId } = use(params);
   const router = useRouter();
@@ -211,6 +299,7 @@ export default function GDPage({ params }: { params: Promise<{ theme: string }> 
   const [characterSettings, setCharacterSettings] = useState<CharacterSettings[]>(defaultSettings);
   const [modalCharacter, setModalCharacter] = useState<(typeof characters)[0] | null>(null);
   const [scorePanelOpen, setScorePanelOpen] = useState(true);
+  const [scoreModalOpen, setScoreModalOpen] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -218,7 +307,6 @@ export default function GDPage({ params }: { params: Promise<{ theme: string }> 
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [chatMessages, loading]);
 
-  // textareaの高さを自動調整
   useEffect(() => {
     const el = textareaRef.current;
     if (!el) return;
@@ -235,7 +323,6 @@ export default function GDPage({ params }: { params: Promise<{ theme: string }> 
   const getSettings = (id: string) =>
     characterSettings.find((s) => s.characterId === id) ?? defaultSettings.find((s) => s.characterId === id)!;
 
-  // キャラのstanceをsettingsから取得するヘルパー
   const getStanceForCharacter = (characterId: string): string => {
     const s = characterSettings.find((s) => s.characterId === characterId);
     return s?.stance ?? "中立";
@@ -263,7 +350,6 @@ export default function GDPage({ params }: { params: Promise<{ theme: string }> 
       }
 
       for (const turn of data.turns) {
-        // stanceをsettingsから上書き（APIの返却値より正確）
         const correctedTurn: Turn = {
           ...turn,
           stance: getStanceForCharacter(turn.characterId),
@@ -323,23 +409,38 @@ export default function GDPage({ params }: { params: Promise<{ theme: string }> 
         </div>
         {started && (
           <div className="flex items-center gap-2">
-            <div className="flex items-center gap-1.5 bg-gray-50 rounded-xl px-3 py-1.5">
-              <span className={`text-lg font-bold leading-none ${gradeColor}`}>{totalScore}</span>
-              <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${
-                totalScore >= 80 ? "bg-emerald-100 text-emerald-700" :
-                totalScore >= 65 ? "bg-blue-100 text-blue-700" :
-                totalScore >= 50 ? "bg-amber-100 text-amber-700" :
-                "bg-rose-100 text-rose-700"
-              }`}>{gradeLabel}</span>
-            </div>
-            {/* スコアパネル開閉ボタン */}
+            {/* スマホ: 丸いスコアボタン */}
             <button
-              onClick={() => setScorePanelOpen((v) => !v)}
-              className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-gray-100 transition-colors text-gray-400 text-sm flex-shrink-0"
-              title={scorePanelOpen ? "パネルを閉じる" : "パネルを開く"}
+              onClick={() => setScoreModalOpen(true)}
+              className={`md:hidden w-11 h-11 rounded-full flex flex-col items-center justify-center shadow-md transition-all active:scale-95 ${
+                totalScore >= 80 ? "bg-emerald-500" :
+                totalScore >= 65 ? "bg-blue-500" :
+                totalScore >= 50 ? "bg-amber-500" :
+                "bg-rose-500"
+              }`}
             >
-              {scorePanelOpen ? "▶" : "◀"}
+              <span className="text-white text-sm font-bold leading-none">{totalScore}</span>
+              <span className="text-white text-xs opacity-80 leading-none">pt</span>
             </button>
+
+            {/* PC: スコア表示＋折りたたみボタン */}
+            <div className="hidden md:flex items-center gap-2">
+              <div className="flex items-center gap-1.5 bg-gray-50 rounded-xl px-3 py-1.5">
+                <span className={`text-lg font-bold leading-none ${gradeColor}`}>{totalScore}</span>
+                <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${
+                  totalScore >= 80 ? "bg-emerald-100 text-emerald-700" :
+                  totalScore >= 65 ? "bg-blue-100 text-blue-700" :
+                  totalScore >= 50 ? "bg-amber-100 text-amber-700" :
+                  "bg-rose-100 text-rose-700"
+                }`}>{gradeLabel}</span>
+              </div>
+              <button
+                onClick={() => setScorePanelOpen((v) => !v)}
+                className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-gray-100 transition-colors text-gray-400 text-sm"
+              >
+                {scorePanelOpen ? "▶" : "◀"}
+              </button>
+            </div>
           </div>
         )}
       </div>
@@ -363,9 +464,7 @@ export default function GDPage({ params }: { params: Promise<{ theme: string }> 
                   <button key={c.id} onClick={() => setModalCharacter(c)}
                     className="bg-white border border-gray-200 rounded-2xl p-4 text-left hover:border-gray-300 hover:shadow-md transition-all group">
                     <div className="flex items-center gap-3 mb-3">
-                      <div className={`w-10 h-10 rounded-full flex items-center justify-center text-xl text-white ${colorMap[c.color].icon}`}>
-                        {c.emoji}
-                      </div>
+                      <div className={`w-10 h-10 rounded-full flex items-center justify-center text-xl text-white ${colorMap[c.color].icon}`}>{c.emoji}</div>
                       <div>
                         <div className="text-sm font-semibold text-gray-900">{c.name}</div>
                         <span className={`text-xs px-2 py-0.5 rounded-full border font-medium ${stanceStyle[s.stance]}`}>{s.stance}</span>
@@ -390,7 +489,7 @@ export default function GDPage({ params }: { params: Promise<{ theme: string }> 
         </div>
       ) : (
         <div className="flex-1 flex overflow-hidden">
-          {/* 左: チャット */}
+          {/* チャット */}
           <div className="flex-1 flex flex-col overflow-hidden min-w-0">
             <div className="flex-1 overflow-y-auto py-4 space-y-1">
               {chatMessages.map((msg, i) => {
@@ -426,14 +525,9 @@ export default function GDPage({ params }: { params: Promise<{ theme: string }> 
                   <div key={i} className="px-4 animate-fade-in-up">
                     <div className={`border rounded-2xl p-3 max-w-xs ${cm.bubble}`}>
                       <div className="flex items-center gap-2 mb-1.5 flex-wrap">
-                        {/* ★ ここが修正ポイント: emojiを正しく表示 */}
-                        <div className={`w-8 h-8 rounded-full flex items-center justify-center text-lg text-white flex-shrink-0 ${cm.icon}`}>
-                          {turn.emoji}
-                        </div>
+                        <div className={`w-8 h-8 rounded-full flex items-center justify-center text-lg text-white flex-shrink-0 ${cm.icon}`}>{turn.emoji}</div>
                         <span className="font-semibold text-sm text-gray-800">{turn.speaker}</span>
-                        <span className={`text-xs px-2 py-0.5 rounded-full border font-medium ${stanceStyle[turn.stance] ?? stanceStyle["中立"]}`}>
-                          {turn.stance}
-                        </span>
+                        <span className={`text-xs px-2 py-0.5 rounded-full border font-medium ${stanceStyle[turn.stance] ?? stanceStyle["中立"]}`}>{turn.stance}</span>
                       </div>
                       <p className="text-sm text-gray-800 leading-relaxed break-words">{turn.message}</p>
                     </div>
@@ -465,37 +559,12 @@ export default function GDPage({ params }: { params: Promise<{ theme: string }> 
               <div ref={bottomRef} className="h-2" />
             </div>
 
-            {/* キャラアイコンバー */}
-            <div className="bg-white border-t border-gray-100 px-4 py-2.5 flex justify-center gap-4">
-              {characters.map((c) => {
-                const s = getSettings(c.id);
-                const isActive = lastSpeakers.includes(c.name);
-                return (
-                  <button key={c.id} onClick={() => setModalCharacter(c)} className="flex flex-col items-center gap-1 group">
-                    <div className={`w-10 h-10 rounded-full flex items-center justify-center text-xl text-white border-2 transition-all duration-300
-                      ${isActive ? `${colorMap[c.color].icon} ${colorMap[c.color].border} scale-110 shadow-md` : "bg-gray-300 border-transparent opacity-50 group-hover:opacity-80"}`}>
-                      {c.emoji}
-                    </div>
-                    <span className={`text-xs px-1.5 py-0.5 rounded-full border font-medium ${stanceStyle[s.stance]}`}>{s.stance}</span>
-                  </button>
-                );
-              })}
-              <div className="flex flex-col items-center gap-1">
-                <div className={`w-10 h-10 rounded-full flex items-center justify-center text-xl border-2 transition-all duration-300
-                  ${waitingForUser && !loading ? "bg-blue-500 border-blue-400 scale-110 shadow-md animate-pulse" : "bg-gray-200 border-transparent opacity-50"}`}>
-                  🙋
-                </div>
-                <span className="text-xs text-gray-400">あなた</span>
-              </div>
-            </div>
-
             {/* 入力欄 */}
             <div className="bg-white border-t border-gray-100 px-4 py-3">
               {!waitingForUser && !loading && (
                 <p className="text-xs text-gray-400 text-center mb-2">他の参加者が話しています...</p>
               )}
               <div className="flex gap-2 items-end">
-                {/* ★ inputをtextareaに変更 → 折り返し・長文対応 */}
                 <textarea
                   ref={textareaRef}
                   value={input}
@@ -524,9 +593,9 @@ export default function GDPage({ params }: { params: Promise<{ theme: string }> 
             </div>
           </div>
 
-          {/* 右: スコアパネル（折りたたみ対応） */}
+          {/* PC用右パネル */}
           {scorePanelOpen && (
-            <div className="w-52 bg-white border-l border-gray-100 flex flex-col overflow-y-auto flex-shrink-0">
+            <div className="hidden md:flex w-52 bg-white border-l border-gray-100 flex-col overflow-y-auto flex-shrink-0">
               <div className="p-4 border-b border-gray-100">
                 <div className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">スコア</div>
                 <div className="bg-blue-50 rounded-2xl p-3 text-center border border-blue-100">
@@ -539,13 +608,11 @@ export default function GDPage({ params }: { params: Promise<{ theme: string }> 
                   }`}>{gradeLabel}</div>
                 </div>
               </div>
-
               <div className="p-4 border-b border-gray-100">
                 {scoreConfig.map(({ key, label, icon, color, track }) => (
                   <ScoreBar key={key} label={label} icon={icon} value={scores[key]} color={color} track={track} />
                 ))}
               </div>
-
               {latestFeedback && (latestFeedback.good || latestFeedback.improve) && (
                 <div className="p-4 border-b border-gray-100">
                   <div className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">最新フィードバック</div>
@@ -569,7 +636,6 @@ export default function GDPage({ params }: { params: Promise<{ theme: string }> 
                   )}
                 </div>
               )}
-
               <div className="p-4">
                 <div className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">参加者</div>
                 {characters.map((c) => {
@@ -577,9 +643,7 @@ export default function GDPage({ params }: { params: Promise<{ theme: string }> 
                   return (
                     <button key={c.id} onClick={() => setModalCharacter(c)}
                       className="flex items-center gap-2 mb-2 w-full hover:bg-gray-50 rounded-xl p-2 transition-colors">
-                      <div className={`w-7 h-7 rounded-full flex items-center justify-center text-sm text-white flex-shrink-0 ${colorMap[c.color].icon}`}>
-                        {c.emoji}
-                      </div>
+                      <div className={`w-7 h-7 rounded-full flex items-center justify-center text-sm text-white flex-shrink-0 ${colorMap[c.color].icon}`}>{c.emoji}</div>
                       <span className="text-xs text-gray-700 flex-1 text-left">{c.name}</span>
                       <span className={`text-xs px-1.5 py-0.5 rounded-full border font-medium ${stanceStyle[s.stance]}`}>{s.stance}</span>
                     </button>
@@ -591,6 +655,21 @@ export default function GDPage({ params }: { params: Promise<{ theme: string }> 
         </div>
       )}
 
+      {/* スマホ用スコアモーダル */}
+      {scoreModalOpen && (
+        <ScoreModal
+          scores={scores}
+          totalScore={totalScore}
+          gradeLabel={gradeLabel}
+          gradeColor={gradeColor}
+          latestFeedback={latestFeedback}
+          characterSettings={characterSettings}
+          onClose={() => setScoreModalOpen(false)}
+          onOpenCharacter={(c) => setModalCharacter(c)}
+        />
+      )}
+
+      {/* キャラ設定モーダル */}
       {modalCharacter && (
         <CharacterModal
           character={modalCharacter}
