@@ -7,7 +7,7 @@ import { CharacterSettings } from "@/types";
 const client = new Anthropic();
 
 export async function POST(req: NextRequest) {
-  const { themeId, messages, userMessage, scores, characterSettings } = await req.json();
+  const { themeId, messages, userMessage, scores, characterSettings, mode, secondsLeft } = await req.json();
 
   const theme = themes.find((t) => t.id === themeId);
   if (!theme) return NextResponse.json({ error: "Theme not found" }, { status: 400 });
@@ -15,12 +15,17 @@ export async function POST(req: NextRequest) {
   const settings: CharacterSettings[] = characterSettings ?? [];
 
   const characterList = characters.map((c) => {
-  const s = settings.find((s) => s.characterId === c.id);
-  const smartStr = s ? `賢さ${"★".repeat(s.smartness)}${"☆".repeat(5 - s.smartness)}` : "";
-  const stanceStr = s ? `スタンス:${s.stance}` : "";
-  const quirksStr = s?.quirks?.length ? `癖:${s.quirks.join("・")}` : "";
-  return `・${c.name}（${c.emoji}）: ${c.personality} ${smartStr} ${stanceStr} ${quirksStr}`;
-}).join("\n");
+    const s = settings.find((s) => s.characterId === c.id);
+    const smartStr = s ? `賢さ${"★".repeat(s.smartness)}${"☆".repeat(5 - s.smartness)}` : "";
+    const stanceStr = s ? `スタンス:${s.stance}` : "";
+    const quirksStr = s?.quirks?.length ? `癖:${s.quirks.join("・")}` : "";
+    return `・${c.name}（${c.emoji}）: ${c.personality} ${smartStr} ${stanceStr} ${quirksStr}`;
+  }).join("\n");
+
+  const timeInfo = mode === "time"
+    ? `残り時間: ${Math.floor((secondsLeft ?? 0) / 60)}分${(secondsLeft ?? 0) % 60}秒`
+    : "";
+  const nearEnd = mode === "time" && secondsLeft < 120;
 
   const systemPrompt = `あなたはグループディスカッション練習のシミュレーターです。
 
@@ -55,27 +60,23 @@ SCORE_LISTENING: [0-100]
 SCORE_LOGIC: [0-100]
 SCORE_EMPATHY: [0-100]
 SCORE_REDIRECT: [0-100]
-SCORE_TIMING: [0-100 発言タイミングの適切さ]
-SCORE_SPECIFICITY: [0-100 具体性・根拠の充実度]
+SCORE_TIMING: [0-100]
+SCORE_SPECIFICITY: [0-100]
 
-FEEDBACK_GOOD: [ユーザー発言の良かった点 1〜2文。発言がない場合はNONE]
-FEEDBACK_IMPROVE: [こうするともっとよかった という改善提案 1〜2文。発言がない場合はNONE]
-FEEDBACK_TIP: [次の発言に向けたワンポイントアドバイス 1文。発言がない場合はNONE]
+FEEDBACK_GOOD: [良かった点 or NONE]
+FEEDBACK_IMPROVE: [改善提案 or NONE]
+FEEDBACK_TIP: [次へのヒント or NONE]
 
 ## USER_TURNの判断基準
-- YES: 議論が一段落、ユーザーに直接意見を求めた、重要な論点が出た（2〜3ターンに1回）
+- YES: 議論が一段落、重要な論点が出た（2〜3ターンに1回）
 - NO: キャラ同士の議論が盛り上がっている
+- ${nearEnd ? "残り時間が少ないため必ずYESにして、まとめを促す問いかけをする" : ""}
 
-## スコアリング基準
+## スコアリング
 現在: 傾聴${scores?.listening ?? 50} 論理${scores?.logic ?? 50} 包容力${scores?.empathy ?? 50} 軌道修正${scores?.redirect ?? 50} タイミング${scores?.timing ?? 50} 具体性${scores?.specificity ?? 50}
+${timeInfo}
 
 ユーザー発言がある場合のみ±5〜15点で増減。発言がない場合は現在値をそのまま返す。
-- 傾聴力: 他者の発言を踏まえているか
-- 論理性: 根拠・筋道があるか
-- 包容力: 反対意見を受け入れているか
-- 軌道修正力: 議論をまとめ・方向づけしているか
-- タイミング: 適切なタイミングで入れているか
-- 具体性: 具体例・データ・経験を挙げているか
 
 ## ルール
 - 最初は田中くんから1人で発言しUSER_TURN: YES

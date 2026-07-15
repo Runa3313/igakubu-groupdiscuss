@@ -10,7 +10,7 @@ export type CharacterSettings = {
   characterId: string;
   smartness: number;
   stance: "賛成" | "反対" | "中立";
-  quirks: string[];  // ← quirkを配列に変更
+  quirks: string[];
 };
 
 export type Theme = {
@@ -19,6 +19,8 @@ export type Theme = {
   category: "医療" | "社会" | "倫理" | "政策";
   description: string;
   points: string[];
+  duration: number; // 追加：分数
+  turns: number;    // 追加：往復数
 };
 
 export type Message = {
@@ -27,3 +29,5 @@ export type Message = {
   content: string;
   timestamp: Date;
 };
+
+export type PracticeMode = "time" | "turns";

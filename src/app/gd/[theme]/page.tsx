@@ -4,7 +4,24 @@ import { use, useState, useRef, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { themes } from "@/data/themes";
 import { characters, defaultSettings } from "@/data/characters";
-import { CharacterSettings } from "@/types";
+import { CharacterSettings, PracticeMode } from "@/types";
+
+// StudyKarte カラー定数
+const C = {
+  orange: "#F58220",
+  gold: "#a68d60",
+  goldDark: "#8f7950",
+  red: "#EF413D",
+  text: "#333333",
+  sub: "#494949",
+  muted: "#666666",
+  light: "#999999",
+  bg: "#ffffff",
+  bgGray: "#f5f5f5",
+  bgCard: "#fafafa",
+  bgOrange: "#FFF8F0",
+  border: "#e8e8e8",
+};
 
 type Turn = {
   speaker: string;
@@ -37,16 +54,16 @@ type Scores = {
 };
 
 const colorMap: Record<string, { bubble: string; icon: string; border: string }> = {
-  blue:   { bubble: "bg-blue-50 border-blue-200",       icon: "bg-blue-500",    border: "border-blue-400" },
-  red:    { bubble: "bg-rose-50 border-rose-200",       icon: "bg-rose-500",    border: "border-rose-400" },
-  green:  { bubble: "bg-emerald-50 border-emerald-200", icon: "bg-emerald-500", border: "border-emerald-400" },
-  yellow: { bubble: "bg-amber-50 border-amber-200",     icon: "bg-amber-400",   border: "border-amber-400" },
+  blue:   { bubble: "#EEF4FF", icon: "#3B82F6", border: "#BFDBFE" },
+  red:    { bubble: "#FFF1F1", icon: "#EF4444", border: "#FECACA" },
+  green:  { bubble: "#F0FDF4", icon: "#22C55E", border: "#BBF7D0" },
+  yellow: { bubble: "#FFFBEB", icon: "#F59E0B", border: "#FDE68A" },
 };
 
-const stanceStyle: Record<string, string> = {
-  賛成: "bg-emerald-100 text-emerald-700 border-emerald-200",
-  反対: "bg-rose-100 text-rose-700 border-rose-200",
-  中立: "bg-gray-100 text-gray-600 border-gray-200",
+const stanceStyle: Record<string, { bg: string; color: string; border: string }> = {
+  賛成: { bg: "#F0FDF4", color: "#15803D", border: "#BBF7D0" },
+  反対: { bg: "#FFF1F1", color: "#DC2626", border: "#FECACA" },
+  中立: { bg: C.bgGray, color: C.muted, border: C.border },
 };
 
 const quirkOptions = [
@@ -61,24 +78,42 @@ const quirkOptions = [
 ];
 
 const scoreConfig = [
-  { key: "listening"   as const, label: "傾聴力",     icon: "👂", color: "bg-blue-500",    track: "bg-blue-100" },
-  { key: "logic"       as const, label: "論理性",     icon: "🧠", color: "bg-violet-500",  track: "bg-violet-100" },
-  { key: "empathy"     as const, label: "包容力",     icon: "🤝", color: "bg-emerald-500", track: "bg-emerald-100" },
-  { key: "redirect"    as const, label: "軌道修正",   icon: "🧭", color: "bg-orange-500",  track: "bg-orange-100" },
-  { key: "timing"      as const, label: "タイミング", icon: "⏱", color: "bg-sky-500",     track: "bg-sky-100" },
-  { key: "specificity" as const, label: "具体性",     icon: "📌", color: "bg-pink-500",    track: "bg-pink-100" },
+  { key: "listening"   as const, label: "傾聴力",     icon: "👂", color: "#3B82F6" },
+  { key: "logic"       as const, label: "論理性",     icon: "🧠", color: "#8B5CF6" },
+  { key: "empathy"     as const, label: "包容力",     icon: "🤝", color: "#22C55E" },
+  { key: "redirect"    as const, label: "軌道修正",   icon: "🧭", color: C.orange },
+  { key: "timing"      as const, label: "タイミング", icon: "⏱", color: "#0EA5E9" },
+  { key: "specificity" as const, label: "具体性",     icon: "📌", color: C.red },
 ];
 
-function ScoreBar({ label, icon, value, color, track }: { label: string; icon: string; value: number; color: string; track: string }) {
-  const grade = value >= 80 ? "text-emerald-600" : value >= 60 ? "text-blue-600" : value >= 40 ? "text-amber-600" : "text-rose-600";
+// 残り時間表示
+function TimerDisplay({ secondsLeft, totalSeconds }: { secondsLeft: number; totalSeconds: number }) {
+  const mins = Math.floor(secondsLeft / 60);
+  const secs = secondsLeft % 60;
+  const pct = secondsLeft / totalSeconds;
+  const color = pct > 0.5 ? "#22C55E" : pct > 0.25 ? C.orange : C.red;
   return (
-    <div className="mb-2.5">
-      <div className="flex justify-between items-center mb-1">
-        <span className="text-xs text-gray-500 flex items-center gap-1">{icon} {label}</span>
-        <span className={`text-xs font-bold ${grade}`}>{value}</span>
+    <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+      <div style={{ width: 60, height: 6, background: C.border, borderRadius: 3, overflow: "hidden" }}>
+        <div style={{ height: "100%", width: `${pct * 100}%`, background: color, borderRadius: 3, transition: "width 1s linear" }} />
       </div>
-      <div className={`h-1.5 rounded-full ${track}`}>
-        <div className={`h-full rounded-full transition-all duration-700 ease-out ${color}`} style={{ width: `${value}%` }} />
+      <span style={{ fontFamily: "monospace", fontSize: 14, fontWeight: 700, color, minWidth: 40 }}>
+        {mins}:{String(secs).padStart(2, "0")}
+      </span>
+    </div>
+  );
+}
+
+function ScoreBar({ label, icon, value, color }: { label: string; icon: string; value: number; color: string }) {
+  const grade = value >= 80 ? "#22C55E" : value >= 60 ? C.orange : value >= 40 ? C.gold : C.red;
+  return (
+    <div style={{ marginBottom: 10 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
+        <span style={{ fontSize: 12, color: C.sub }}>{icon} {label}</span>
+        <span style={{ fontSize: 12, fontWeight: 700, color: grade }}>{value}</span>
+      </div>
+      <div style={{ height: 6, background: C.bgGray, borderRadius: 3, overflow: "hidden" }}>
+        <div style={{ height: "100%", width: `${value}%`, background: color, borderRadius: 3, transition: "width 0.7s ease" }} />
       </div>
     </div>
   );
@@ -87,31 +122,31 @@ function ScoreBar({ label, icon, value, color, track }: { label: string; icon: s
 function FeedbackCard({ feedback }: { feedback: Feedback }) {
   if (!feedback.good && !feedback.improve) return null;
   return (
-    <div className="mx-4 my-2 rounded-xl border border-gray-100 bg-white overflow-hidden animate-fade-in-up shadow-sm">
+    <div style={{ margin: "8px 16px", borderRadius: 10, border: `1px solid ${C.border}`, background: C.bg, overflow: "hidden", boxShadow: "0 1px 4px rgba(0,0,0,0.05)" }}>
       {feedback.good && (
-        <div className="flex gap-2 px-3 py-2.5 border-b border-gray-100">
-          <span className="text-base">✅</span>
+        <div style={{ display: "flex", gap: 8, padding: "10px 12px", borderBottom: `1px solid ${C.border}` }}>
+          <span>✅</span>
           <div>
-            <div className="text-xs font-semibold text-emerald-700 mb-0.5">良かった点</div>
-            <p className="text-xs text-gray-700 leading-relaxed">{feedback.good}</p>
+            <div style={{ fontSize: 11, fontWeight: 700, color: "#15803D", marginBottom: 2 }}>良かった点</div>
+            <p style={{ fontSize: 12, color: C.sub, lineHeight: 1.6, margin: 0 }}>{feedback.good}</p>
           </div>
         </div>
       )}
       {feedback.improve && (
-        <div className="flex gap-2 px-3 py-2.5 border-b border-gray-100">
-          <span className="text-base">💡</span>
+        <div style={{ display: "flex", gap: 8, padding: "10px 12px", borderBottom: `1px solid ${C.border}` }}>
+          <span>💡</span>
           <div>
-            <div className="text-xs font-semibold text-blue-700 mb-0.5">こうするともっとgood</div>
-            <p className="text-xs text-gray-700 leading-relaxed">{feedback.improve}</p>
+            <div style={{ fontSize: 11, fontWeight: 700, color: C.orange, marginBottom: 2 }}>こうするともっとgood</div>
+            <p style={{ fontSize: 12, color: C.sub, lineHeight: 1.6, margin: 0 }}>{feedback.improve}</p>
           </div>
         </div>
       )}
       {feedback.tip && (
-        <div className="flex gap-2 px-3 py-2.5">
-          <span className="text-base">🎯</span>
+        <div style={{ display: "flex", gap: 8, padding: "10px 12px" }}>
+          <span>🎯</span>
           <div>
-            <div className="text-xs font-semibold text-violet-700 mb-0.5">次の発言へのヒント</div>
-            <p className="text-xs text-gray-700 leading-relaxed">{feedback.tip}</p>
+            <div style={{ fontSize: 11, fontWeight: 700, color: C.gold, marginBottom: 2 }}>次の発言へのヒント</div>
+            <p style={{ fontSize: 12, color: C.sub, lineHeight: 1.6, margin: 0 }}>{feedback.tip}</p>
           </div>
         </div>
       )}
@@ -128,148 +163,132 @@ function CharacterModal({
   onClose: () => void;
 }) {
   const [local, setLocal] = useState<CharacterSettings>({ ...settings, quirks: [...(settings.quirks ?? [])] });
-
-  const toggleQuirk = (q: string) => {
-    setLocal((prev) => ({
-      ...prev,
-      quirks: prev.quirks.includes(q) ? prev.quirks.filter((x) => x !== q) : [...prev.quirks, q],
-    }));
-  };
-
+  const toggleQuirk = (q: string) => setLocal((prev) => ({
+    ...prev, quirks: prev.quirks.includes(q) ? prev.quirks.filter((x) => x !== q) : [...prev.quirks, q],
+  }));
+  const cm = colorMap[character.color];
   return (
-    <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4" onClick={onClose}>
-      <div className="bg-white rounded-2xl p-6 w-80 shadow-2xl" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center gap-3 mb-5">
-          <div className={`w-12 h-12 rounded-full flex items-center justify-center text-2xl text-white ${colorMap[character.color].icon}`}>{character.emoji}</div>
+    <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.5)", zIndex: 50, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }} onClick={onClose}>
+      <div style={{ background: C.bg, borderRadius: 16, padding: 24, width: 320, boxShadow: "0 8px 32px rgba(0,0,0,0.15)" }} onClick={(e) => e.stopPropagation()}>
+        <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 20 }}>
+          <div style={{ width: 48, height: 48, borderRadius: "50%", background: cm.icon, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 22, color: "#fff" }}>{character.emoji}</div>
           <div>
-            <div className="font-semibold text-gray-900">{character.name}</div>
-            <div className="text-xs text-gray-400 leading-relaxed">{character.personality}</div>
+            <div style={{ fontWeight: 700, color: C.text }}>{character.name}</div>
+            <div style={{ fontSize: 11, color: C.light }}>{character.personality}</div>
           </div>
         </div>
-        <div className="mb-4">
-          <label className="text-xs font-semibold text-gray-500 block mb-2">賢さレベル</label>
-          <div className="flex gap-2">
+        <div style={{ marginBottom: 16 }}>
+          <label style={{ fontSize: 12, fontWeight: 700, color: C.muted, display: "block", marginBottom: 8 }}>賢さレベル</label>
+          <div style={{ display: "flex", gap: 8 }}>
             {[1,2,3,4,5].map((v) => (
               <button key={v} onClick={() => setLocal({ ...local, smartness: v })}
-                className={`flex-1 py-1.5 rounded-lg text-sm transition-all ${local.smartness >= v ? "bg-amber-400 text-white font-bold" : "bg-gray-100 text-gray-300"}`}>★</button>
+                style={{ flex: 1, padding: "6px 0", borderRadius: 8, border: "none", background: local.smartness >= v ? "#F59E0B" : C.bgGray, color: local.smartness >= v ? "#fff" : C.light, cursor: "pointer", fontSize: 14, fontWeight: 700 }}>★</button>
             ))}
           </div>
         </div>
-        <div className="mb-4">
-          <label className="text-xs font-semibold text-gray-500 block mb-2">スタンス</label>
-          <div className="flex gap-2">
-            {(["賛成","中立","反対"] as const).map((s) => (
-              <button key={s} onClick={() => setLocal({ ...local, stance: s })}
-                className={`flex-1 py-1.5 rounded-lg text-sm font-medium border transition-all ${local.stance === s ? stanceStyle[s] : "bg-gray-50 text-gray-400 border-gray-200"}`}>{s}</button>
-            ))}
+        <div style={{ marginBottom: 16 }}>
+          <label style={{ fontSize: 12, fontWeight: 700, color: C.muted, display: "block", marginBottom: 8 }}>スタンス</label>
+          <div style={{ display: "flex", gap: 8 }}>
+            {(["賛成","中立","反対"] as const).map((s) => {
+              const st = stanceStyle[s];
+              const selected = local.stance === s;
+              return (
+                <button key={s} onClick={() => setLocal({ ...local, stance: s })}
+                  style={{ flex: 1, padding: "8px 0", borderRadius: 8, border: `1px solid ${selected ? st.border : C.border}`, background: selected ? st.bg : C.bg, color: selected ? st.color : C.muted, cursor: "pointer", fontSize: 13, fontWeight: 700 }}>{s}</button>
+              );
+            })}
           </div>
         </div>
-        <div className="mb-5">
-          <label className="text-xs font-semibold text-gray-500 block mb-1">
-            癖 <span className="text-gray-400 font-normal">（複数選択OK）</span>
+        <div style={{ marginBottom: 20 }}>
+          <label style={{ fontSize: 12, fontWeight: 700, color: C.muted, display: "block", marginBottom: 4 }}>
+            癖 <span style={{ fontWeight: 400, color: C.light }}>（複数選択OK）</span>
           </label>
-          {local.quirks.length > 0 && (
-            <div className="text-xs text-blue-500 mb-2">{local.quirks.length}個選択中</div>
-          )}
-          <div className="flex flex-wrap gap-1.5">
+          {local.quirks.length > 0 && <div style={{ fontSize: 11, color: C.orange, marginBottom: 6 }}>{local.quirks.length}個選択中</div>}
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
             {quirkOptions.map((q) => {
-              const selected = local.quirks.includes(q);
+              const sel = local.quirks.includes(q);
               return (
                 <button key={q} onClick={() => toggleQuirk(q)}
-                  className={`text-xs px-2.5 py-1 rounded-full border transition-all ${selected ? "bg-blue-50 text-blue-700 border-blue-300 font-medium" : "bg-gray-50 text-gray-500 border-gray-200"}`}>
-                  {selected ? "✓ " : ""}{q}
+                  style={{ fontSize: 11, padding: "4px 10px", borderRadius: 20, border: `1px solid ${sel ? C.orange : C.border}`, background: sel ? C.bgOrange : C.bg, color: sel ? C.orange : C.muted, cursor: "pointer", fontWeight: sel ? 700 : 400 }}>
+                  {sel ? "✓ " : ""}{q}
                 </button>
               );
             })}
           </div>
         </div>
-        <div className="flex gap-2">
-          <button onClick={onClose} className="flex-1 py-2.5 rounded-xl border border-gray-200 text-sm text-gray-600 hover:bg-gray-50">キャンセル</button>
-          <button onClick={() => { onSave(local); onClose(); }} className="flex-1 py-2.5 rounded-xl bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700">保存</button>
+        <div style={{ display: "flex", gap: 8 }}>
+          <button onClick={onClose} style={{ flex: 1, padding: "10px 0", borderRadius: 10, border: `1px solid ${C.border}`, background: C.bg, color: C.muted, cursor: "pointer", fontSize: 13 }}>キャンセル</button>
+          <button onClick={() => { onSave(local); onClose(); }} style={{ flex: 1, padding: "10px 0", borderRadius: 10, border: "none", background: C.orange, color: "#fff", cursor: "pointer", fontSize: 13, fontWeight: 700 }}>保存</button>
         </div>
       </div>
     </div>
   );
 }
 
-// スマホ用スコアモーダル
 function ScoreModal({
-  scores, totalScore, gradeLabel, gradeColor, latestFeedback, characterSettings, onClose, onOpenCharacter,
+  scores, totalScore, latestFeedback, characterSettings, onClose, onOpenCharacter,
 }: {
   scores: Scores;
   totalScore: number;
-  gradeLabel: string;
-  gradeColor: string;
   latestFeedback: Feedback | null;
   characterSettings: CharacterSettings[];
   onClose: () => void;
   onOpenCharacter: (c: (typeof characters)[0]) => void;
 }) {
+  const gradeLabel = totalScore >= 80 ? "優秀" : totalScore >= 65 ? "良好" : totalScore >= 50 ? "普通" : "要練習";
+  const gradeColor = totalScore >= 80 ? "#22C55E" : totalScore >= 65 ? C.orange : totalScore >= 50 ? C.gold : C.red;
   return (
-    <div className="fixed inset-0 bg-black/50 z-40 flex items-end justify-center" onClick={onClose}>
-      <div className="bg-white rounded-t-3xl w-full max-h-[80vh] overflow-y-auto pb-8" onClick={(e) => e.stopPropagation()}>
-        {/* ハンドル */}
-        <div className="flex justify-center pt-3 pb-2">
-          <div className="w-10 h-1 bg-gray-300 rounded-full" />
+    <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.5)", zIndex: 40, display: "flex", alignItems: "flex-end", justifyContent: "center" }} onClick={onClose}>
+      <div style={{ background: C.bg, borderRadius: "24px 24px 0 0", width: "100%", maxHeight: "80vh", overflowY: "auto", paddingBottom: 32 }} onClick={(e) => e.stopPropagation()}>
+        <div style={{ display: "flex", justifyContent: "center", padding: "12px 0 8px" }}>
+          <div style={{ width: 40, height: 4, background: C.border, borderRadius: 2 }} />
         </div>
-
-        <div className="px-5 pb-2">
-          {/* 総合スコア */}
-          <div className="bg-blue-50 rounded-2xl p-4 text-center border border-blue-100 mb-4">
-            <div className={`text-5xl font-bold leading-none mb-1 ${gradeColor}`}>{totalScore}</div>
-            <div className={`text-xs font-semibold px-3 py-1 rounded-full inline-block ${
-              totalScore >= 80 ? "bg-emerald-100 text-emerald-700" :
-              totalScore >= 65 ? "bg-blue-100 text-blue-700" :
-              totalScore >= 50 ? "bg-amber-100 text-amber-700" :
-              "bg-rose-100 text-rose-700"
-            }`}>{gradeLabel}</div>
+        <div style={{ padding: "0 20px" }}>
+          <div style={{ background: C.bgOrange, borderRadius: 16, padding: 16, textAlign: "center", border: `1px solid ${C.border}`, marginBottom: 16 }}>
+            <div style={{ fontSize: 48, fontWeight: 900, color: gradeColor, lineHeight: 1 }}>{totalScore}</div>
+            <div style={{ fontSize: 12, fontWeight: 700, color: gradeColor, marginTop: 4 }}>{gradeLabel}</div>
           </div>
-
-          {/* スコアバー */}
-          <div className="mb-4">
-            {scoreConfig.map(({ key, label, icon, color, track }) => (
-              <ScoreBar key={key} label={label} icon={icon} value={scores[key]} color={color} track={track} />
+          <div style={{ marginBottom: 16 }}>
+            {scoreConfig.map(({ key, label, icon, color }) => (
+              <ScoreBar key={key} label={label} icon={icon} value={scores[key]} color={color} />
             ))}
           </div>
-
-          {/* フィードバック */}
           {latestFeedback && (latestFeedback.good || latestFeedback.improve) && (
-            <div className="mb-4">
-              <div className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">最新フィードバック</div>
+            <div style={{ marginBottom: 16 }}>
+              <div style={{ fontSize: 11, fontWeight: 700, color: C.muted, textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 8 }}>最新フィードバック</div>
               {latestFeedback.good && (
-                <div className="mb-2 p-3 bg-emerald-50 rounded-xl border border-emerald-100">
-                  <div className="text-xs font-semibold text-emerald-700 mb-0.5">✅ 良かった点</div>
-                  <p className="text-xs text-gray-600 leading-relaxed">{latestFeedback.good}</p>
+                <div style={{ padding: 12, background: "#F0FDF4", borderRadius: 10, border: "1px solid #BBF7D0", marginBottom: 8 }}>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: "#15803D", marginBottom: 4 }}>✅ 良かった点</div>
+                  <p style={{ fontSize: 12, color: C.sub, lineHeight: 1.6, margin: 0 }}>{latestFeedback.good}</p>
                 </div>
               )}
               {latestFeedback.improve && (
-                <div className="mb-2 p-3 bg-blue-50 rounded-xl border border-blue-100">
-                  <div className="text-xs font-semibold text-blue-700 mb-0.5">💡 改善ポイント</div>
-                  <p className="text-xs text-gray-600 leading-relaxed">{latestFeedback.improve}</p>
+                <div style={{ padding: 12, background: C.bgOrange, borderRadius: 10, border: `1px solid ${C.border}`, marginBottom: 8 }}>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: C.orange, marginBottom: 4 }}>💡 改善ポイント</div>
+                  <p style={{ fontSize: 12, color: C.sub, lineHeight: 1.6, margin: 0 }}>{latestFeedback.improve}</p>
                 </div>
               )}
               {latestFeedback.tip && (
-                <div className="p-3 bg-violet-50 rounded-xl border border-violet-100">
-                  <div className="text-xs font-semibold text-violet-700 mb-0.5">🎯 次のヒント</div>
-                  <p className="text-xs text-gray-600 leading-relaxed">{latestFeedback.tip}</p>
+                <div style={{ padding: 12, background: "#FAFAF5", borderRadius: 10, border: `1px solid ${C.border}` }}>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: C.gold, marginBottom: 4 }}>🎯 次のヒント</div>
+                  <p style={{ fontSize: 12, color: C.sub, lineHeight: 1.6, margin: 0 }}>{latestFeedback.tip}</p>
                 </div>
               )}
             </div>
           )}
-
-          {/* 参加者 */}
           <div>
-            <div className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">参加者（タップで設定）</div>
-            <div className="grid grid-cols-2 gap-2">
+            <div style={{ fontSize: 11, fontWeight: 700, color: C.muted, textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 8 }}>参加者（タップで設定）</div>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
               {characters.map((c) => {
                 const s = characterSettings.find((s) => s.characterId === c.id) ?? defaultSettings.find((s) => s.characterId === c.id)!;
+                const st = stanceStyle[s.stance];
                 return (
                   <button key={c.id} onClick={() => { onOpenCharacter(c); onClose(); }}
-                    className="flex items-center gap-2 p-2 bg-gray-50 rounded-xl border border-gray-100">
-                    <div className={`w-8 h-8 rounded-full flex items-center justify-center text-base text-white flex-shrink-0 ${colorMap[c.color].icon}`}>{c.emoji}</div>
-                    <div className="text-left min-w-0">
-                      <div className="text-xs font-semibold text-gray-700 truncate">{c.name}</div>
-                      <span className={`text-xs px-1.5 py-0.5 rounded-full border font-medium ${stanceStyle[s.stance]}`}>{s.stance}</span>
+                    style={{ display: "flex", alignItems: "center", gap: 8, padding: 10, background: C.bgCard, borderRadius: 10, border: `1px solid ${C.border}`, cursor: "pointer" }}>
+                    <div style={{ width: 32, height: 32, borderRadius: "50%", background: colorMap[c.color].icon, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16, color: "#fff", flexShrink: 0 }}>{c.emoji}</div>
+                    <div style={{ textAlign: "left" }}>
+                      <div style={{ fontSize: 12, fontWeight: 700, color: C.text }}>{c.name}</div>
+                      <span style={{ fontSize: 10, padding: "1px 6px", borderRadius: 20, background: st.bg, color: st.color, border: `1px solid ${st.border}`, fontWeight: 700 }}>{s.stance}</span>
                     </div>
                   </button>
                 );
@@ -287,6 +306,8 @@ export default function GDPage({ params }: { params: Promise<{ theme: string }> 
   const router = useRouter();
   const theme = themes.find((t) => t.id === themeId);
 
+  const [phase, setPhase] = useState<"mode" | "started">("mode");
+  const [practiceMode, setPracticeMode] = useState<PracticeMode | null>(null);
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [rawMessages, setRawMessages] = useState<{ role: string; content: string }[]>([]);
   const [input, setInput] = useState("");
@@ -300,6 +321,8 @@ export default function GDPage({ params }: { params: Promise<{ theme: string }> 
   const [modalCharacter, setModalCharacter] = useState<(typeof characters)[0] | null>(null);
   const [scorePanelOpen, setScorePanelOpen] = useState(true);
   const [scoreModalOpen, setScoreModalOpen] = useState(false);
+  const [secondsLeft, setSecondsLeft] = useState(0);
+  const timerRef = useRef<NodeJS.Timeout | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -314,11 +337,24 @@ export default function GDPage({ params }: { params: Promise<{ theme: string }> 
     el.style.height = Math.min(el.scrollHeight, 120) + "px";
   }, [input]);
 
-  if (!theme) return <div className="p-8 text-center">テーマが見つかりません</div>;
+  // タイマー管理
+  useEffect(() => {
+    if (started && practiceMode === "time" && secondsLeft > 0) {
+      timerRef.current = setInterval(() => {
+        setSecondsLeft((prev) => {
+          if (prev <= 1) { clearInterval(timerRef.current!); return 0; }
+          return prev - 1;
+        });
+      }, 1000);
+    }
+    return () => { if (timerRef.current) clearInterval(timerRef.current); };
+  }, [started, practiceMode]);
+
+  if (!theme) return <div style={{ padding: 32, textAlign: "center" }}>テーマが見つかりません</div>;
 
   const totalScore = Math.round(Object.values(scores).reduce((a, b) => a + b, 0) / Object.values(scores).length);
   const gradeLabel = totalScore >= 80 ? "優秀" : totalScore >= 65 ? "良好" : totalScore >= 50 ? "普通" : "要練習";
-  const gradeColor = totalScore >= 80 ? "text-emerald-600" : totalScore >= 65 ? "text-blue-600" : totalScore >= 50 ? "text-amber-600" : "text-rose-600";
+  const gradeColor = totalScore >= 80 ? "#22C55E" : totalScore >= 65 ? C.orange : totalScore >= 50 ? C.gold : C.red;
 
   const getSettings = (id: string) =>
     characterSettings.find((s) => s.characterId === id) ?? defaultSettings.find((s) => s.characterId === id)!;
@@ -336,58 +372,48 @@ export default function GDPage({ params }: { params: Promise<{ theme: string }> 
       const res = await fetch("/api/gd", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ themeId, messages: rawMessages, userMessage, scores, characterSettings }),
+        body: JSON.stringify({
+          themeId, messages: rawMessages, userMessage, scores, characterSettings,
+          mode: practiceMode, secondsLeft,
+        }),
       });
       const data = await res.json();
-
       const newChats: ChatMessage[] = [];
-
       if (userMessage) {
         newChats.push({ type: "user", content: userMessage, feedback: data.feedback });
-        if (data.feedback?.good || data.feedback?.improve) {
-          setLatestFeedback(data.feedback);
-        }
+        if (data.feedback?.good || data.feedback?.improve) setLatestFeedback(data.feedback);
       }
-
       for (const turn of data.turns) {
-        const correctedTurn: Turn = {
-          ...turn,
-          stance: getStanceForCharacter(turn.characterId),
-        };
-        newChats.push({ type: "turn", turn: correctedTurn, showInner: false });
+        newChats.push({ type: "turn", turn: { ...turn, stance: getStanceForCharacter(turn.characterId) }, showInner: false });
       }
-
-      if (data.userTurn && data.nextPrompt) {
-        newChats.push({ type: "prompt", text: data.nextPrompt });
-      }
-
+      if (data.userTurn && data.nextPrompt) newChats.push({ type: "prompt", text: data.nextPrompt });
       setChatMessages((prev) => {
         const updated = [...prev, ...newChats];
         setTimeout(() => {
-          setChatMessages((cur) =>
-            cur.map((m, i) =>
-              m.type === "turn" && i >= prev.length && i < prev.length + data.turns.length
-                ? { ...m, showInner: true }
-                : m
-            )
-          );
+          setChatMessages((cur) => cur.map((m, i) =>
+            m.type === "turn" && i >= prev.length && i < prev.length + data.turns.length
+              ? { ...m, showInner: true } : m
+          ));
         }, 1000);
         return updated;
       });
-
       setRawMessages(data.rawMessages);
       setScores(data.scores);
       setLastSpeakers(data.turns.map((t: Turn) => t.speaker));
       setWaitingForUser(data.userTurn);
-    } catch (e) {
-      console.error(e);
-    } finally {
-      setLoading(false);
-    }
+    } catch (e) { console.error(e); }
+    finally { setLoading(false); }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [themeId, rawMessages, scores, characterSettings]);
+  }, [themeId, rawMessages, scores, characterSettings, practiceMode, secondsLeft]);
 
-  const handleStart = () => { setStarted(true); callAPI(); };
+  const handleStart = () => {
+    if (!practiceMode) return;
+    if (practiceMode === "time") setSecondsLeft(theme.duration * 60);
+    setStarted(true);
+    setPhase("started");
+    callAPI();
+  };
+
   const handleSend = () => {
     if (!input.trim() || loading) return;
     const msg = input.trim();
@@ -396,124 +422,160 @@ export default function GDPage({ params }: { params: Promise<{ theme: string }> 
     callAPI(msg);
   };
 
+  const categoryColor: Record<string, string> = {
+    医療: C.orange, 倫理: C.gold, 政策: "#8B5CF6", 社会: "#0EA5E9",
+  };
+
   return (
-    <div className="h-screen flex flex-col bg-gray-50">
+    <div style={{ height: "100vh", display: "flex", flexDirection: "column", background: C.bg, fontFamily: "'Inter', 'Noto Sans JP', sans-serif", color: C.text }}>
+      <style>{`
+        @keyframes fadeInUp { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
+        @keyframes bounceD { 0%,80%,100%{transform:translateY(0)} 40%{transform:translateY(-4px)} }
+        .fade-in { animation: fadeInUp 0.3s ease forwards; }
+        textarea:focus { outline: none !important; border-color: ${C.orange} !important; box-shadow: 0 0 0 2px rgba(245,130,32,0.15) !important; }
+        ::-webkit-scrollbar { width: 4px; }
+        ::-webkit-scrollbar-thumb { background: ${C.border}; border-radius: 2px; }
+      `}</style>
+
       {/* Header */}
-      <div className="bg-white border-b border-gray-100 px-4 py-3 flex items-center gap-3 z-10 shadow-sm">
-        <button onClick={() => router.push("/")} className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-gray-100 transition-colors text-gray-400 flex-shrink-0">
-          ←
-        </button>
-        <div className="flex-1 min-w-0">
-          <h1 className="font-semibold text-gray-900 text-sm truncate">{theme.title}</h1>
-          <p className="text-xs text-gray-400">{theme.category} · GD</p>
+      <div style={{ background: C.bg, borderBottom: `1px solid ${C.border}`, padding: "12px 16px", display: "flex", alignItems: "center", gap: 12, zIndex: 10, boxShadow: "0 1px 4px rgba(0,0,0,0.06)" }}>
+        <button onClick={() => router.push("/")} style={{ width: 32, height: 32, borderRadius: 8, border: `1px solid ${C.border}`, background: C.bg, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", color: C.muted, fontSize: 16, flexShrink: 0 }}>←</button>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <h1 style={{ fontWeight: 700, color: C.text, fontSize: 14, margin: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{theme.title}</h1>
+          <p style={{ fontSize: 11, color: C.muted, margin: 0 }}>{theme.category} · GD</p>
         </div>
         {started && (
-          <div className="flex items-center gap-2">
-            {/* スマホ: 丸いスコアボタン */}
-            <button
-              onClick={() => setScoreModalOpen(true)}
-              className={`md:hidden w-11 h-11 rounded-full flex flex-col items-center justify-center shadow-md transition-all active:scale-95 ${
-                totalScore >= 80 ? "bg-emerald-500" :
-                totalScore >= 65 ? "bg-blue-500" :
-                totalScore >= 50 ? "bg-amber-500" :
-                "bg-rose-500"
-              }`}
-            >
-              <span className="text-white text-sm font-bold leading-none">{totalScore}</span>
-              <span className="text-white text-xs opacity-80 leading-none">pt</span>
+          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            {/* 残り時間（時間制のみ） */}
+            {practiceMode === "time" && (
+              <TimerDisplay secondsLeft={secondsLeft} totalSeconds={theme.duration * 60} />
+            )}
+            {/* スコアボタン */}
+            <button onClick={() => setScoreModalOpen(true)}
+              style={{ width: 72, height: 72, borderRadius: "50%", background: gradeColor, border: "none", color: "#fff", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer", boxShadow: "0 4px 14px rgba(0,0,0,0.15)", transition: "transform 0.15s", flexShrink: 0 }}
+              onMouseEnter={e => (e.currentTarget.style.transform = "scale(1.05)")}
+              onMouseLeave={e => (e.currentTarget.style.transform = "scale(1)")}>
+              <span style={{ fontSize: 22, fontWeight: 900, lineHeight: 1 }}>{totalScore}</span>
+              <span style={{ fontSize: 10, opacity: 0.9, lineHeight: 1.4 }}>総合スコア</span>
             </button>
-
-            {/* PC: スコア表示＋折りたたみボタン */}
-            <div className="hidden md:flex items-center gap-2">
-              <div className="flex items-center gap-1.5 bg-gray-50 rounded-xl px-3 py-1.5">
-                <span className={`text-lg font-bold leading-none ${gradeColor}`}>{totalScore}</span>
-                <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${
-                  totalScore >= 80 ? "bg-emerald-100 text-emerald-700" :
-                  totalScore >= 65 ? "bg-blue-100 text-blue-700" :
-                  totalScore >= 50 ? "bg-amber-100 text-amber-700" :
-                  "bg-rose-100 text-rose-700"
-                }`}>{gradeLabel}</span>
-              </div>
-              <button
-                onClick={() => setScorePanelOpen((v) => !v)}
-                className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-gray-100 transition-colors text-gray-400 text-sm"
-              >
-                {scorePanelOpen ? "▶" : "◀"}
-              </button>
-            </div>
+            {/* PC: パネル折りたたみ */}
+            <button onClick={() => setScorePanelOpen((v) => !v)}
+              style={{ display: "none", width: 32, height: 32, borderRadius: 8, border: `1px solid ${C.border}`, background: C.bg, alignItems: "center", justifyContent: "center", cursor: "pointer", color: C.muted, fontSize: 12 }}
+              className="pc-only">
+              {scorePanelOpen ? "▶" : "◀"}
+            </button>
           </div>
         )}
       </div>
 
-      {!started ? (
-        <div className="flex-1 flex items-center justify-center p-8 overflow-y-auto">
-          <div className="text-center max-w-lg w-full">
-            <div className="text-5xl mb-4">🗣️</div>
-            <h2 className="text-2xl font-bold text-gray-900 mb-2">{theme.title}</h2>
-            <p className="text-gray-500 text-sm mb-4">{theme.description}</p>
-            <div className="flex flex-wrap justify-center gap-2 mb-8">
-              {theme.points.map((p, i) => (
-                <span key={i} className="text-xs bg-white border border-gray-200 text-gray-600 px-3 py-1 rounded-full">{p}</span>
-              ))}
+      {/* モード選択 */}
+{/* モード選択 */}
+      {phase === "mode" && (
+        <div style={{ flex: 1, overflowY: "auto", background: C.bgGray }}>
+          <div style={{ maxWidth: 560, margin: "0 auto", padding: "24px 16px" }}>
+
+            {/* テーマ情報カード */}
+            <div style={{ background: C.bg, borderRadius: 14, padding: "20px", border: `1.5px solid ${C.border}`, marginBottom: 20, boxShadow: "0 1px 6px rgba(0,0,0,0.05)" }}>
+              <div style={{ display: "flex", alignItems: "flex-start", gap: 12 }}>
+                <div style={{ width: 4, borderRadius: 2, background: C.orange, alignSelf: "stretch", flexShrink: 0 }} />
+                <div style={{ flex: 1 }}>
+                  <h2 style={{ fontSize: 18, fontWeight: 900, color: C.text, margin: "0 0 6px" }}>{theme.title}</h2>
+                  <p style={{ fontSize: 13, color: C.muted, margin: "0 0 12px", lineHeight: 1.6 }}>{theme.description}</p>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                    {theme.points.map((p, i) => (
+                      <span key={i} style={{ fontSize: 11, background: C.bgOrange, color: C.orange, padding: "3px 10px", borderRadius: 20, border: "1px solid #FDDBB4", fontWeight: 700 }}>{p}</span>
+                    ))}
+                  </div>
+                </div>
+              </div>
             </div>
-            <p className="text-xs text-gray-400 mb-3">参加者をタップしてカスタマイズできます</p>
-            <div className="grid grid-cols-2 gap-3 mb-8">
-              {characters.map((c) => {
-                const s = getSettings(c.id);
-                return (
-                  <button key={c.id} onClick={() => setModalCharacter(c)}
-                    className="bg-white border border-gray-200 rounded-2xl p-4 text-left hover:border-gray-300 hover:shadow-md transition-all group">
-                    <div className="flex items-center gap-3 mb-3">
-                      <div className={`w-10 h-10 rounded-full flex items-center justify-center text-xl text-white ${colorMap[c.color].icon}`}>{c.emoji}</div>
-                      <div>
-                        <div className="text-sm font-semibold text-gray-900">{c.name}</div>
-                        <span className={`text-xs px-2 py-0.5 rounded-full border font-medium ${stanceStyle[s.stance]}`}>{s.stance}</span>
+
+            {/* モード選択 */}
+            <div style={{ marginBottom: 20 }}>
+              <p style={{ fontSize: 12, fontWeight: 700, color: C.muted, textTransform: "uppercase", letterSpacing: "0.07em", marginBottom: 10 }}>練習モードを選ぶ</p>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+                {[
+                  { mode: "time" as PracticeMode, icon: "⏱", label: "時間制", desc: `本番と同じ${theme.duration}分間で練習`, badge: `${theme.duration}分間`, badgeColor: C.orange, badgeBg: C.bgOrange, badgeBorder: "#FDDBB4" },
+                  { mode: "turns" as PracticeMode, icon: "💬", label: "往復制", desc: `じっくり考えながら約${theme.turns}往復`, badge: `${theme.turns}往復`, badgeColor: C.gold, badgeBg: "#FAF7F0", badgeBorder: "#E8D9B8" },
+                ].map(({ mode, icon, label, desc, badge, badgeColor, badgeBg, badgeBorder }) => {
+                  const selected = practiceMode === mode;
+                  return (
+                    <div key={mode} onClick={() => setPracticeMode(mode)}
+                      style={{ background: selected ? C.bgOrange : C.bg, border: `2px solid ${selected ? C.orange : C.border}`, borderRadius: 12, padding: "20px 16px", cursor: "pointer", textAlign: "center", transition: "all 0.15s", boxShadow: selected ? `0 0 0 1px ${C.orange}` : "none" }}>
+                      <div style={{ fontSize: 28, marginBottom: 8 }}>{icon}</div>
+                      <div style={{ fontWeight: 700, fontSize: 15, color: selected ? C.orange : C.text, marginBottom: 6 }}>{label}</div>
+                      <div style={{ fontSize: 11, color: C.muted, lineHeight: 1.6, marginBottom: 10 }}>{desc}</div>
+                      <span style={{ fontSize: 11, padding: "3px 10px", borderRadius: 20, background: badgeBg, color: badgeColor, border: `1px solid ${badgeBorder}`, fontWeight: 700 }}>{badge}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* キャラ設定 */}
+            <div style={{ marginBottom: 20 }}>
+              <p style={{ fontSize: 12, fontWeight: 700, color: C.muted, textTransform: "uppercase", letterSpacing: "0.07em", marginBottom: 10 }}>参加者設定</p>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+                {characters.map((c) => {
+                  const s = getSettings(c.id);
+                  const cm = colorMap[c.color];
+                  const st = stanceStyle[s.stance];
+                  return (
+                    <button key={c.id} onClick={() => setModalCharacter(c)}
+                      style={{ background: C.bg, border: `1.5px solid ${C.border}`, borderRadius: 12, padding: "14px", textAlign: "left", cursor: "pointer", transition: "all 0.15s", display: "flex", alignItems: "center", gap: 10 }}>
+                      <div style={{ width: 40, height: 40, borderRadius: "50%", background: cm.icon, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 20, color: "#fff", flexShrink: 0 }}>{c.emoji}</div>
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ fontSize: 13, fontWeight: 700, color: C.text, marginBottom: 4 }}>{c.name}</div>
+                        <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 4 }}>
+                          <span style={{ fontSize: 10, padding: "1px 7px", borderRadius: 20, background: st.bg, color: st.color, border: `1px solid ${st.border}`, fontWeight: 700 }}>{s.stance}</span>
+                        </div>
+                        <div style={{ display: "flex", gap: 1, marginBottom: 3 }}>
+                          {[1,2,3,4,5].map((v) => <span key={v} style={{ fontSize: 11, color: v <= s.smartness ? "#F59E0B" : C.border }}>★</span>)}
+                        </div>
+                        <div style={{ fontSize: 10, color: C.light, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{s.quirks?.join("・") || "癖なし"}</div>
                       </div>
-                    </div>
-                    <div className="flex gap-0.5 mb-2">
-                      {[1,2,3,4,5].map((v) => (
-                        <span key={v} className={`text-sm ${v <= s.smartness ? "text-amber-400" : "text-gray-200"}`}>★</span>
-                      ))}
-                    </div>
-                    <div className="text-xs text-gray-400 truncate">{s.quirks?.join("・") || "癖なし"}</div>
-                    <div className="text-xs text-blue-400 mt-2 group-hover:text-blue-600">設定を変える →</div>
-                  </button>
-                );
-              })}
+                      <span style={{ fontSize: 11, color: C.orange, flexShrink: 0 }}>設定→</span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-            <button onClick={handleStart}
-              className="bg-blue-600 text-white px-10 py-3.5 rounded-full font-semibold text-base hover:bg-blue-700 active:scale-95 transition-all shadow-md shadow-blue-200">
-              GDスタート！
+
+            {/* スタートボタン */}
+            <button onClick={handleStart} disabled={!practiceMode}
+              style={{ width: "100%", padding: "16px", background: practiceMode ? C.orange : C.border, border: "none", borderRadius: 12, color: practiceMode ? "#fff" : C.light, fontSize: 16, fontWeight: 700, cursor: practiceMode ? "pointer" : "not-allowed", boxShadow: practiceMode ? `0 4px 14px rgba(245,130,32,0.4)` : "none", transition: "all 0.2s", letterSpacing: 0.5 }}>
+              🗣️ GDスタート！
             </button>
           </div>
         </div>
-      ) : (
-        <div className="flex-1 flex overflow-hidden">
+      )}
+
+      {/* GD本番 */}
+      {phase === "started" && (
+        <div style={{ flex: 1, display: "flex", overflow: "hidden" }}>
           {/* チャット */}
-          <div className="flex-1 flex flex-col overflow-hidden min-w-0">
-            <div className="flex-1 overflow-y-auto py-4 space-y-1">
+          <div style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "hidden", minWidth: 0 }}>
+            <div style={{ flex: 1, overflowY: "auto", padding: "16px 0" }}>
               {chatMessages.map((msg, i) => {
                 if (msg.type === "user") {
                   return (
-                    <div key={i} className="animate-fade-in-up">
-                      <div className="flex justify-end px-4 mb-1">
-                        <div className="flex items-end gap-2">
-                          <div className="bg-blue-600 text-white px-4 py-2.5 rounded-2xl rounded-br-sm max-w-xs text-sm leading-relaxed shadow-sm break-words whitespace-pre-wrap">
+                    <div key={i} className="fade-in">
+                      <div style={{ display: "flex", justifyContent: "flex-end", padding: "0 16px", marginBottom: 4 }}>
+                        <div style={{ display: "flex", alignItems: "flex-end", gap: 8 }}>
+                          <div style={{ background: C.orange, color: "#fff", padding: "10px 14px", borderRadius: "16px 16px 4px 16px", maxWidth: 280, fontSize: 13, lineHeight: 1.6, wordBreak: "break-word", whiteSpace: "pre-wrap" }}>
                             {msg.content}
                           </div>
-                          <div className="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center text-base flex-shrink-0">🙋</div>
+                          <div style={{ width: 32, height: 32, borderRadius: "50%", background: C.bgOrange, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16, flexShrink: 0 }}>🙋</div>
                         </div>
                       </div>
-                      {msg.feedback && (msg.feedback.good || msg.feedback.improve) && (
-                        <FeedbackCard feedback={msg.feedback} />
-                      )}
+                      {msg.feedback && (msg.feedback.good || msg.feedback.improve) && <FeedbackCard feedback={msg.feedback} />}
                     </div>
                   );
                 }
                 if (msg.type === "prompt") {
                   return (
-                    <div key={i} className="px-4 animate-fade-in-up">
-                      <div className="bg-blue-600 text-white text-xs px-4 py-2.5 rounded-xl text-center font-medium">
+                    <div key={i} className="fade-in" style={{ padding: "4px 16px" }}>
+                      <div style={{ background: C.orange, color: "#fff", fontSize: 12, padding: "8px 16px", borderRadius: 10, textAlign: "center", fontWeight: 700 }}>
                         💬 {msg.text}
                       </div>
                     </div>
@@ -521,24 +583,25 @@ export default function GDPage({ params }: { params: Promise<{ theme: string }> 
                 }
                 const { turn, showInner } = msg;
                 const cm = colorMap[turn.color] ?? colorMap.blue;
+                const st = stanceStyle[turn.stance] ?? stanceStyle["中立"];
                 return (
-                  <div key={i} className="px-4 animate-fade-in-up">
-                    <div className={`border rounded-2xl p-3 max-w-xs ${cm.bubble}`}>
-                      <div className="flex items-center gap-2 mb-1.5 flex-wrap">
-                        <div className={`w-8 h-8 rounded-full flex items-center justify-center text-lg text-white flex-shrink-0 ${cm.icon}`}>{turn.emoji}</div>
-                        <span className="font-semibold text-sm text-gray-800">{turn.speaker}</span>
-                        <span className={`text-xs px-2 py-0.5 rounded-full border font-medium ${stanceStyle[turn.stance] ?? stanceStyle["中立"]}`}>{turn.stance}</span>
+                  <div key={i} className="fade-in" style={{ padding: "0 16px 4px" }}>
+                    <div style={{ background: cm.bubble, border: `1px solid ${cm.border}`, borderRadius: 16, padding: 12, maxWidth: 300 }}>
+                      <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6, flexWrap: "wrap" }}>
+                        <div style={{ width: 30, height: 30, borderRadius: "50%", background: cm.icon, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16, color: "#fff", flexShrink: 0 }}>{turn.emoji}</div>
+                        <span style={{ fontWeight: 700, fontSize: 13, color: C.text }}>{turn.speaker}</span>
+                        <span style={{ fontSize: 10, padding: "1px 6px", borderRadius: 20, background: st.bg, color: st.color, border: `1px solid ${st.border}`, fontWeight: 700 }}>{turn.stance}</span>
                       </div>
-                      <p className="text-sm text-gray-800 leading-relaxed break-words">{turn.message}</p>
+                      <p style={{ fontSize: 13, color: C.text, lineHeight: 1.6, margin: 0, wordBreak: "break-word" }}>{turn.message}</p>
                     </div>
                     {showInner && turn.innerVoice && (
-                      <div className="mt-1 ml-3 flex items-start gap-1.5 animate-fade-in-up">
-                        <div className="flex flex-col items-center gap-0.5 mt-2">
-                          <div className="w-1.5 h-1.5 rounded-full bg-gray-200" />
-                          <div className="w-2 h-2 rounded-full bg-gray-300" />
+                      <div className="fade-in" style={{ marginTop: 4, marginLeft: 12, display: "flex", alignItems: "flex-start", gap: 6 }}>
+                        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 2, marginTop: 6 }}>
+                          <div style={{ width: 4, height: 4, borderRadius: "50%", background: C.border }} />
+                          <div style={{ width: 6, height: 6, borderRadius: "50%", background: C.light }} />
                         </div>
-                        <div className="bg-white border border-gray-100 rounded-2xl rounded-tl-sm px-3 py-2 max-w-xs shadow-sm">
-                          <p className="text-xs text-gray-400 italic leading-relaxed">{turn.innerVoice}</p>
+                        <div style={{ background: C.bg, border: `1px solid ${C.border}`, borderRadius: "16px 16px 16px 4px", padding: "6px 10px", maxWidth: 240, boxShadow: "0 1px 4px rgba(0,0,0,0.06)" }}>
+                          <p style={{ fontSize: 11, color: C.light, fontStyle: "italic", lineHeight: 1.5, margin: 0 }}>{turn.innerVoice}</p>
                         </div>
                       </div>
                     )}
@@ -547,105 +610,88 @@ export default function GDPage({ params }: { params: Promise<{ theme: string }> 
               })}
 
               {loading && (
-                <div className="px-4 flex items-center gap-2">
-                  <div className="flex gap-1 bg-white border border-gray-100 rounded-2xl px-4 py-3 shadow-sm">
-                    <span className="w-1.5 h-1.5 rounded-full bg-gray-300 animate-bounce" style={{ animationDelay: "0s" }} />
-                    <span className="w-1.5 h-1.5 rounded-full bg-gray-300 animate-bounce" style={{ animationDelay: "0.15s" }} />
-                    <span className="w-1.5 h-1.5 rounded-full bg-gray-300 animate-bounce" style={{ animationDelay: "0.3s" }} />
+                <div style={{ padding: "4px 16px", display: "flex", alignItems: "center", gap: 8 }}>
+                  <div style={{ background: C.bgGray, border: `1px solid ${C.border}`, borderRadius: 16, padding: "10px 16px", display: "flex", gap: 4 }}>
+                    {[0,1,2].map(i => <div key={i} style={{ width: 6, height: 6, borderRadius: "50%", background: C.orange, animation: `bounceD 1.2s ${i * 0.2}s infinite` }} />)}
                   </div>
-                  <span className="text-xs text-gray-400">議論中...</span>
+                  <span style={{ fontSize: 11, color: C.muted }}>議論中...</span>
                 </div>
               )}
-              <div ref={bottomRef} className="h-2" />
+              <div ref={bottomRef} style={{ height: 8 }} />
             </div>
 
             {/* 入力欄 */}
-            <div className="bg-white border-t border-gray-100 px-4 py-3">
+            <div style={{ background: C.bg, borderTop: `1px solid ${C.border}`, padding: 12 }}>
               {!waitingForUser && !loading && (
-                <p className="text-xs text-gray-400 text-center mb-2">他の参加者が話しています...</p>
+                <p style={{ fontSize: 11, color: C.light, textAlign: "center", marginBottom: 8, margin: "0 0 8px" }}>他の参加者が話しています...</p>
               )}
-              <div className="flex gap-2 items-end">
+              <div style={{ display: "flex", gap: 8, alignItems: "flex-end" }}>
                 <textarea
                   ref={textareaRef}
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" && !e.shiftKey) {
-                      e.preventDefault();
-                      handleSend();
-                    }
-                  }}
+                  onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); handleSend(); } }}
                   placeholder={waitingForUser ? "あなたの意見を入力... (Shift+Enterで改行)" : "他の人が話しています"}
                   rows={1}
-                  className={`flex-1 rounded-2xl px-4 py-2.5 text-sm border transition-all focus:outline-none resize-none overflow-hidden
-                    ${waitingForUser
-                      ? "border-blue-200 focus:border-blue-400 bg-white"
-                      : "border-gray-100 bg-gray-50 text-gray-400 cursor-not-allowed"}`}
                   disabled={loading || !waitingForUser}
+                  style={{ flex: 1, borderRadius: 16, padding: "10px 14px", fontSize: 13, border: `1px solid ${waitingForUser ? C.orange : C.border}`, background: waitingForUser ? C.bg : C.bgGray, color: waitingForUser ? C.text : C.light, cursor: waitingForUser ? "text" : "not-allowed", resize: "none", overflow: "hidden", fontFamily: "inherit", lineHeight: 1.5, transition: "border-color 0.2s" }}
                 />
-                <button
-                  onClick={handleSend}
-                  disabled={loading || !input.trim() || !waitingForUser}
-                  className="w-10 h-10 rounded-full bg-blue-600 text-white flex items-center justify-center hover:bg-blue-700 disabled:opacity-40 transition-all active:scale-95 flex-shrink-0 mb-0.5">
-                  ↑
-                </button>
+                <button onClick={handleSend} disabled={loading || !input.trim() || !waitingForUser}
+                  style={{ width: 40, height: 40, borderRadius: "50%", background: loading || !input.trim() || !waitingForUser ? C.border : C.orange, border: "none", color: loading || !input.trim() || !waitingForUser ? C.light : "#fff", display: "flex", alignItems: "center", justifyContent: "center", cursor: loading || !input.trim() || !waitingForUser ? "not-allowed" : "pointer", fontSize: 18, flexShrink: 0, transition: "background 0.2s" }}>↑</button>
               </div>
             </div>
           </div>
 
           {/* PC用右パネル */}
           {scorePanelOpen && (
-            <div className="hidden md:flex w-52 bg-white border-l border-gray-100 flex-col overflow-y-auto flex-shrink-0">
-              <div className="p-4 border-b border-gray-100">
-                <div className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">スコア</div>
-                <div className="bg-blue-50 rounded-2xl p-3 text-center border border-blue-100">
-                  <div className={`text-4xl font-bold leading-none mb-1 ${gradeColor}`}>{totalScore}</div>
-                  <div className={`text-xs font-semibold px-2 py-0.5 rounded-full inline-block ${
-                    totalScore >= 80 ? "bg-emerald-100 text-emerald-700" :
-                    totalScore >= 65 ? "bg-blue-100 text-blue-700" :
-                    totalScore >= 50 ? "bg-amber-100 text-amber-700" :
-                    "bg-rose-100 text-rose-700"
-                  }`}>{gradeLabel}</div>
+            <div style={{ width: 220, background: C.bg, borderLeft: `1px solid ${C.border}`, display: "flex", flexDirection: "column", overflowY: "auto", flexShrink: 0 }}>
+              <div style={{ padding: 16, borderBottom: `1px solid ${C.border}` }}>
+                <div style={{ fontSize: 10, fontWeight: 700, color: C.muted, textTransform: "uppercase", letterSpacing: "0.07em", marginBottom: 12 }}>スコア</div>
+                <div style={{ background: C.bgOrange, borderRadius: 16, padding: 12, textAlign: "center", border: `1px solid ${C.border}`, marginBottom: 12 }}>
+                  <div style={{ fontSize: 36, fontWeight: 900, color: gradeColor, lineHeight: 1 }}>{totalScore}</div>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: gradeColor, marginTop: 2 }}>{gradeLabel}</div>
                 </div>
-              </div>
-              <div className="p-4 border-b border-gray-100">
-                {scoreConfig.map(({ key, label, icon, color, track }) => (
-                  <ScoreBar key={key} label={label} icon={icon} value={scores[key]} color={color} track={track} />
+                {scoreConfig.map(({ key, label, icon, color }) => (
+                  <ScoreBar key={key} label={label} icon={icon} value={scores[key]} color={color} />
                 ))}
               </div>
+
               {latestFeedback && (latestFeedback.good || latestFeedback.improve) && (
-                <div className="p-4 border-b border-gray-100">
-                  <div className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">最新フィードバック</div>
+                <div style={{ padding: 16, borderBottom: `1px solid ${C.border}` }}>
+                  <div style={{ fontSize: 10, fontWeight: 700, color: C.muted, textTransform: "uppercase", letterSpacing: "0.07em", marginBottom: 8 }}>最新フィードバック</div>
                   {latestFeedback.good && (
-                    <div className="mb-2 p-2 bg-emerald-50 rounded-xl border border-emerald-100">
-                      <div className="text-xs font-semibold text-emerald-700 mb-0.5">✅ 良かった点</div>
-                      <p className="text-xs text-gray-600 leading-relaxed">{latestFeedback.good}</p>
+                    <div style={{ padding: 8, background: "#F0FDF4", borderRadius: 8, border: "1px solid #BBF7D0", marginBottom: 6 }}>
+                      <div style={{ fontSize: 10, fontWeight: 700, color: "#15803D", marginBottom: 2 }}>✅ 良かった点</div>
+                      <p style={{ fontSize: 11, color: C.sub, lineHeight: 1.5, margin: 0 }}>{latestFeedback.good}</p>
                     </div>
                   )}
                   {latestFeedback.improve && (
-                    <div className="mb-2 p-2 bg-blue-50 rounded-xl border border-blue-100">
-                      <div className="text-xs font-semibold text-blue-700 mb-0.5">💡 改善ポイント</div>
-                      <p className="text-xs text-gray-600 leading-relaxed">{latestFeedback.improve}</p>
+                    <div style={{ padding: 8, background: C.bgOrange, borderRadius: 8, border: `1px solid ${C.border}`, marginBottom: 6 }}>
+                      <div style={{ fontSize: 10, fontWeight: 700, color: C.orange, marginBottom: 2 }}>💡 改善ポイント</div>
+                      <p style={{ fontSize: 11, color: C.sub, lineHeight: 1.5, margin: 0 }}>{latestFeedback.improve}</p>
                     </div>
                   )}
                   {latestFeedback.tip && (
-                    <div className="p-2 bg-violet-50 rounded-xl border border-violet-100">
-                      <div className="text-xs font-semibold text-violet-700 mb-0.5">🎯 次のヒント</div>
-                      <p className="text-xs text-gray-600 leading-relaxed">{latestFeedback.tip}</p>
+                    <div style={{ padding: 8, background: "#FAFAF5", borderRadius: 8, border: `1px solid ${C.border}` }}>
+                      <div style={{ fontSize: 10, fontWeight: 700, color: C.gold, marginBottom: 2 }}>🎯 次のヒント</div>
+                      <p style={{ fontSize: 11, color: C.sub, lineHeight: 1.5, margin: 0 }}>{latestFeedback.tip}</p>
                     </div>
                   )}
                 </div>
               )}
-              <div className="p-4">
-                <div className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">参加者</div>
+
+              <div style={{ padding: 16 }}>
+                <div style={{ fontSize: 10, fontWeight: 700, color: C.muted, textTransform: "uppercase", letterSpacing: "0.07em", marginBottom: 8 }}>参加者</div>
                 {characters.map((c) => {
                   const s = getSettings(c.id);
+                  const cm = colorMap[c.color];
+                  const st = stanceStyle[s.stance];
                   return (
                     <button key={c.id} onClick={() => setModalCharacter(c)}
-                      className="flex items-center gap-2 mb-2 w-full hover:bg-gray-50 rounded-xl p-2 transition-colors">
-                      <div className={`w-7 h-7 rounded-full flex items-center justify-center text-sm text-white flex-shrink-0 ${colorMap[c.color].icon}`}>{c.emoji}</div>
-                      <span className="text-xs text-gray-700 flex-1 text-left">{c.name}</span>
-                      <span className={`text-xs px-1.5 py-0.5 rounded-full border font-medium ${stanceStyle[s.stance]}`}>{s.stance}</span>
+                      style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8, width: "100%", padding: 8, borderRadius: 10, border: `1px solid ${C.border}`, background: C.bg, cursor: "pointer", transition: "background 0.15s" }}>
+                      <div style={{ width: 28, height: 28, borderRadius: "50%", background: cm.icon, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 14, color: "#fff", flexShrink: 0 }}>{c.emoji}</div>
+                      <span style={{ fontSize: 12, color: C.text, flex: 1, textAlign: "left" }}>{c.name}</span>
+                      <span style={{ fontSize: 10, padding: "1px 6px", borderRadius: 20, background: st.bg, color: st.color, border: `1px solid ${st.border}`, fontWeight: 700 }}>{s.stance}</span>
                     </button>
                   );
                 })}
@@ -658,11 +704,7 @@ export default function GDPage({ params }: { params: Promise<{ theme: string }> 
       {/* スマホ用スコアモーダル */}
       {scoreModalOpen && (
         <ScoreModal
-          scores={scores}
-          totalScore={totalScore}
-          gradeLabel={gradeLabel}
-          gradeColor={gradeColor}
-          latestFeedback={latestFeedback}
+          scores={scores} totalScore={totalScore} latestFeedback={latestFeedback}
           characterSettings={characterSettings}
           onClose={() => setScoreModalOpen(false)}
           onOpenCharacter={(c) => setModalCharacter(c)}

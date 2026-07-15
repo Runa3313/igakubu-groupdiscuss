@@ -1,3 +1,17 @@
+:root {
+  --c-orange: #F58220;
+  --c-gold: #a68d60;
+  --c-gold-dark: #8f7950;
+  --c-red: #EF413D;
+  --c-text: #333333;
+  --c-sub: #494949;
+  --c-muted: #666666;
+  --c-light: #999999;
+  --c-bg-orange: #FFF8F0;
+  --c-border: #e8e8e8;
+  --c-bg-gray: #f5f5f5;
+}
+
 @import "tailwindcss";
 
 :root {

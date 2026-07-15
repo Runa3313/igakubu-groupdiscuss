@@ -1,4 +1,3 @@
-// src/data/themes.ts
 import { Theme } from "@/types";
 
 export const themes: Theme[] = [
@@ -8,6 +7,8 @@ export const themes: Theme[] = [
     category: "医療",
     description: "2024年から始まった医師の時間外労働規制について",
     points: ["患者への影響", "医師不足との兼ね合い", "研修医の教育時間"],
+    duration: 20,
+    turns: 10,
   },
   {
     id: "2",
@@ -15,6 +16,8 @@ export const themes: Theme[] = [
     category: "医療",
     description: "AI診断技術の進歩により医師の役割はどう変わるか",
     points: ["AIが得意なこと・苦手なこと", "医師にしかできないこと", "責任の所在"],
+    duration: 20,
+    turns: 10,
   },
   {
     id: "3",
@@ -22,6 +25,8 @@ export const themes: Theme[] = [
     category: "倫理",
     description: "日本でも議論が高まる終末期の選択について",
     points: ["患者の自己決定権", "医師の立場", "家族・社会への影響"],
+    duration: 25,
+    turns: 12,
   },
   {
     id: "4",
@@ -29,6 +34,8 @@ export const themes: Theme[] = [
     category: "倫理",
     description: "限られた臓器をどのように配分すべきか",
     points: ["年齢・余命による選択", "社会的貢献度は考慮すべきか", "公平性とは"],
+    duration: 20,
+    turns: 10,
   },
   {
     id: "5",
@@ -36,6 +43,8 @@ export const themes: Theme[] = [
     category: "政策",
     description: "地方の医師不足・病院閉鎖問題をどう解決するか",
     points: ["医師の偏在", "遠隔医療の活用", "医学部定員の地域枠"],
+    duration: 20,
+    turns: 10,
   },
   {
     id: "6",
@@ -43,6 +52,8 @@ export const themes: Theme[] = [
     category: "社会",
     description: "少子化が医療・社会保障に与える影響と対策",
     points: ["小児科・産科の維持", "医療費財源", "社会保障の持続可能性"],
+    duration: 20,
+    turns: 10,
   },
   {
     id: "7",
@@ -50,6 +61,8 @@ export const themes: Theme[] = [
     category: "医療",
     description: "患者への説明と同意のあり方について",
     points: ["情報格差の問題", "高齢患者への対応", "家族への説明範囲"],
+    duration: 15,
+    turns: 8,
   },
   {
     id: "8",
@@ -57,6 +70,8 @@ export const themes: Theme[] = [
     category: "政策",
     description: "増大する医療費に対し患者負担をどう考えるか",
     points: ["公平な負担とは", "低所得者への配慮", "予防医療の推進"],
+    duration: 20,
+    turns: 10,
   },
   {
     id: "9",
@@ -64,6 +79,8 @@ export const themes: Theme[] = [
     category: "社会",
     description: "感染症対策としてのワクチン義務化の是非",
     points: ["個人の自由vs公衆衛生", "副反応の責任", "反ワクチン運動への対応"],
+    duration: 20,
+    turns: 10,
   },
   {
     id: "10",
@@ -71,5 +88,7 @@ export const themes: Theme[] = [
     category: "社会",
     description: "増加するうつ・自殺問題に医療・社会はどう向き合うか",
     points: ["精神科への偏見", "職場でのメンタルケア", "学校教育との連携"],
+    duration: 20,
+    turns: 10,
   },
 ];
